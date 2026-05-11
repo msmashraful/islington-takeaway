@@ -6,6 +6,8 @@ const createOrderInDB = ({
   status = "pending",
   paymentStatus = "unpaid",
   phone,
+  houseNo,
+  postCode,
   address,
   note,
   orderType = "delivery",
@@ -13,9 +15,31 @@ const createOrderInDB = ({
   return new Promise((resolve, reject) => {
     db.run(
       `INSERT INTO orders
-       (user_id, total_amount, status, payment_status, phone, address, note, order_type)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-      [userId, totalAmount, status, paymentStatus, phone, address, note, orderType],
+       (
+        user_id,
+        total_amount,
+        status,
+        payment_status,
+        phone,
+        house_no,
+        post_code,
+        address,
+        note,
+        order_type
+       )
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [
+        userId,
+        totalAmount,
+        status,
+        paymentStatus,
+        phone,
+        houseNo,
+        postCode,
+        address,
+        note,
+        orderType,
+      ],
       function (err) {
         if (err) reject(err);
         else resolve({ id: this.lastID });
@@ -24,7 +48,13 @@ const createOrderInDB = ({
   });
 };
 
-const createOrderItemInDB = ({ orderId, productId, quantity, price, spicyLevel }) => {
+const createOrderItemInDB = ({
+  orderId,
+  productId,
+  quantity,
+  price,
+  spicyLevel,
+}) => {
   return new Promise((resolve, reject) => {
     db.run(
       `INSERT INTO order_items (order_id, product_id, quantity, price, spicy_level)
@@ -94,6 +124,7 @@ const markOrderAsPaidInDB = (orderId) => {
     );
   });
 };
+
 const getAllOrdersFromDB = () => {
   return new Promise((resolve, reject) => {
     db.all(
@@ -122,6 +153,7 @@ const updateOrderStatusInDB = ({ orderId, status }) => {
     );
   });
 };
+
 const getOrderAnalyticsFromDB = () => {
   return new Promise((resolve, reject) => {
     db.get(
@@ -175,6 +207,45 @@ const deleteOrderItemsByDateRangeFromDB = ({ startDate, endDate }) => {
     );
   });
 };
+const markOrderAsReadInDB = (orderId) => {
+  return new Promise((resolve, reject) => {
+    db.run(
+      `UPDATE orders SET is_read = 1 WHERE id = ?`,
+      [orderId],
+      function (err) {
+        if (err) reject(err);
+        else resolve({ updated: this.changes > 0 });
+      }
+    );
+  });
+};
+const deleteOrderByIdInDB = (orderId) => {
+  return new Promise((resolve, reject) => {
+    db.serialize(() => {
+      db.run(
+        `DELETE FROM order_items WHERE order_id = ?`,
+        [orderId],
+        function (err) {
+          if (err) {
+            reject(err);
+            return;
+          }
+
+          db.run(
+            `DELETE FROM orders WHERE id = ?`,
+            [orderId],
+            function (err) {
+              if (err) reject(err);
+              else resolve({ deleted: this.changes > 0 });
+            }
+          );
+        }
+      );
+    });
+  });
+};
+
+
 module.exports = {
   createOrderInDB,
   createOrderItemInDB,
@@ -187,4 +258,6 @@ module.exports = {
   getOrderAnalyticsFromDB,
   deleteOrdersByDateRangeFromDB,
   deleteOrderItemsByDateRangeFromDB,
+  markOrderAsReadInDB,
+  deleteOrderByIdInDB,
 };

@@ -74,6 +74,21 @@ const getUserByIdFromDB = (id) => {
   });
 };
 
+const getAllUsersFromDB = () => {
+  return new Promise((resolve, reject) => {
+    db.all(
+      `SELECT id, name, email, phone, house_no, post_code, default_address, email_consent, sms_consent, created_at
+       FROM users
+       ORDER BY id DESC`,
+      [],
+      (err, rows) => {
+        if (err) reject(err);
+        else resolve(rows);
+      }
+    );
+  });
+};
+
 const updateUserProfileInDB = ({ id, name, phone, defaultAddress, preferredOrderType }) => {
   return new Promise((resolve, reject) => {
     db.run(
@@ -81,6 +96,60 @@ const updateUserProfileInDB = ({ id, name, phone, defaultAddress, preferredOrder
        SET name = ?, phone = ?, default_address = ?, preferred_order_type = ?
        WHERE id = ?`,
       [name, phone, defaultAddress, preferredOrderType, id],
+      function (err) {
+        if (err) reject(err);
+        else resolve({ updated: this.changes > 0 });
+      }
+    );
+  });
+};
+
+const updateUserContactInfoInDB = ({
+  userId,
+  phone,
+  address,
+  houseNo,
+  postCode,
+  emailConsent,
+  smsConsent,
+}) => {
+  return new Promise((resolve, reject) => {
+    db.run(
+      `
+      UPDATE users
+      SET
+        phone = ?,
+        default_address = ?,
+        house_no = ?,
+        post_code = ?,
+        email_consent = ?,
+        sms_consent = ?
+      WHERE id = ?
+      `,
+      [
+        phone,
+        address,
+        houseNo,
+        postCode,
+        emailConsent ? 1 : 0,
+        smsConsent ? 1 : 0,
+        userId,
+      ],
+      function (err) {
+        if (err) reject(err);
+        else resolve({ updated: this.changes > 0 });
+      }
+    );
+  });
+};
+
+const unsubscribeUserByEmailInDB = (email) => {
+  return new Promise((resolve, reject) => {
+    db.run(
+      `UPDATE users 
+       SET unsubscribed = 1, email_consent = 0 
+       WHERE email = ?`,
+      [email],
       function (err) {
         if (err) reject(err);
         else resolve({ updated: this.changes > 0 });
@@ -97,4 +166,8 @@ module.exports = {
   updateUserGoogleInfo,
   getUserByIdFromDB,
   updateUserProfileInDB,
+  getAllUsersFromDB,
+  updateUserContactInfoInDB,
+  unsubscribeUserByEmailInDB,
+  updateUserContactInfoInDB,
 };

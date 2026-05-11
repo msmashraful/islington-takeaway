@@ -32,9 +32,12 @@ export default function Checkout() {
 
   const [formData, setFormData] = useState({
     phone: "",
+    houseNo: "",
+    postCode: "",
     address: "",
     note: "",
     orderType: "delivery",
+    emailConsent: false,
   });
 
   const [openingHours, setOpeningHours] = useState({
@@ -49,11 +52,30 @@ export default function Checkout() {
   const deliveryFee = formData.orderType === "delivery" ? DELIVERY_CHARGE : 0;
   const finalTotal = cartTotal + deliveryFee;
 
+  const inputStyle = {
+    width: "100%",
+    padding: "14px 14px",
+    borderRadius: "14px",
+    border: "1px solid #ddd6ca",
+    outline: "none",
+    background: "#fcfbf8",
+    fontSize: "15px",
+    color: "#1f2937",
+    boxSizing: "border-box",
+  };
+
+  const labelStyle = {
+    display: "block",
+    marginBottom: "8px",
+    fontWeight: "700",
+    color: "#374151",
+    fontSize: "14px",
+  };
+
   useEffect(() => {
     const loadOpeningHours = async () => {
       try {
         const res = await axios.get(`${API_URL}/api/settings/opening-hours`);
-
         const openingTime = res.data.opening_time || "16:45";
         const closingTime = res.data.closing_time || "23:10";
 
@@ -61,12 +83,7 @@ export default function Checkout() {
         setIsOpen(isRestaurantOpenUK(openingTime, closingTime));
       } catch (error) {
         console.error("Failed to load opening hours:", error);
-
-        setOpeningHours({
-          openingTime: "16:45",
-          closingTime: "23:10",
-        });
-
+        setOpeningHours({ openingTime: "16:45", closingTime: "23:10" });
         setIsOpen(isRestaurantOpenUK("16:45", "23:10"));
       }
     };
@@ -92,8 +109,11 @@ export default function Checkout() {
         setFormData((prev) => ({
           ...prev,
           phone: data.user.phone || "",
+          houseNo: data.user.house_no || "",
+          postCode: data.user.post_code || "",
           address: data.user.default_address || "",
           orderType: data.user.preferred_order_type || "delivery",
+          emailConsent: Boolean(data.user.email_consent),
         }));
       } catch (error) {
         console.error("Failed to load profile defaults:", error);
@@ -106,19 +126,49 @@ export default function Checkout() {
   }, [token]);
 
   const handleChange = (e) => {
+    const { name, value, type, checked } = e.target;
+
     setFormData((prev) => ({
       ...prev,
-      [e.target.name]: e.target.value,
+      [name]: type === "checkbox" ? checked : value,
     }));
+  };
+
+  const validateCheckout = () => {
+    if (!formData.phone.trim()) {
+      alert("Phone number is required");
+      return false;
+    }
+
+    if (formData.orderType === "delivery") {
+      if (!formData.houseNo.trim()) {
+        alert("House number is required");
+        return false;
+      }
+
+      if (!formData.postCode.trim()) {
+        alert("Post code is required");
+        return false;
+      }
+
+      if (!formData.address.trim()) {
+        alert("Delivery address is required");
+        return false;
+      }
+    }
+
+    return true;
   };
 
   const handlePayment = async () => {
     if (!isOpen) {
       alert(
-        `Ordering is closed. We accept orders from ${openingHours.openingTime} to ${openingHours.closingTime} UK time.`
+        `Ordering is closed. We accept orders from ${openingHours.openingTime} to ${openingHours.closingTime}.`
       );
       return;
     }
+
+    if (!validateCheckout()) return;
 
     try {
       setLoading(true);
@@ -128,9 +178,13 @@ export default function Checkout() {
           items: cartItems,
           totalAmount: finalTotal,
           phone: formData.phone,
+          houseNo: formData.houseNo,
+          postCode: formData.postCode,
           address: formData.address,
           note: formData.note,
           orderType: formData.orderType,
+          emailConsent: formData.emailConsent,
+          smsConsent: formData.emailConsent,
         },
         token
       );
@@ -156,13 +210,7 @@ export default function Checkout() {
   };
 
   return (
-    <div
-      style={{
-        minHeight: "100vh",
-        background: "#f8f7f2",
-        padding: "40px 16px 60px",
-      }}
-    >
+    <div style={{ minHeight: "100vh", background: "#f8f7f2", padding: "40px 16px 60px" }}>
       <div
         className="checkout-grid"
         style={{
@@ -176,252 +224,94 @@ export default function Checkout() {
       >
         <div>
           <div style={{ marginBottom: "24px" }}>
-            <h1
-              style={{
-                margin: "0 0 10px",
-                fontSize: "clamp(34px, 6vw, 56px)",
-                fontWeight: "800",
-                color: "#1f2937",
-                letterSpacing: "-0.03em",
-              }}
-            >
+            <h1 style={{ margin: "0 0 10px", fontSize: "clamp(34px, 6vw, 56px)", fontWeight: "800", color: "#1f2937", letterSpacing: "-0.03em" }}>
               Secure <span style={{ color: "#ef6a63" }}>Checkout</span>
             </h1>
 
-            <p
-              style={{
-                margin: 0,
-                color: "#6b7280",
-                fontSize: "16px",
-                lineHeight: 1.7,
-              }}
-            >
+            <p style={{ margin: 0, color: "#6b7280", fontSize: "16px", lineHeight: 1.7 }}>
               Complete your order details and continue to payment safely.
             </p>
           </div>
 
           {cartItems.length === 0 ? (
-            <div
-              style={{
-                background: "#ffffff",
-                borderRadius: "22px",
-                padding: "50px 20px",
-                textAlign: "center",
-                boxShadow: "0 10px 30px rgba(0,0,0,0.06)",
-                border: "1px solid #eee6dc",
-              }}
-            >
-              <h2
-                style={{
-                  margin: "0 0 10px",
-                  color: "#1f2937",
-                  fontSize: "28px",
-                  fontWeight: "800",
-                }}
-              >
+            <div style={{ background: "#ffffff", borderRadius: "22px", padding: "50px 20px", textAlign: "center", boxShadow: "0 10px 30px rgba(0,0,0,0.06)", border: "1px solid #eee6dc" }}>
+              <h2 style={{ margin: "0 0 10px", color: "#1f2937", fontSize: "28px", fontWeight: "800" }}>
                 Your cart is empty
               </h2>
 
-              <p
-                style={{
-                  margin: "0 0 24px",
-                  color: "#6b7280",
-                  fontSize: "16px",
-                }}
-              >
+              <p style={{ margin: "0 0 24px", color: "#6b7280", fontSize: "16px" }}>
                 Add some items before proceeding to checkout.
               </p>
 
               <Link to="/products" style={{ textDecoration: "none" }}>
-                <button
-                  style={{
-                    background: "#f4cd19",
-                    color: "#111",
-                    padding: "14px 28px",
-                    borderRadius: "12px",
-                    border: "none",
-                    fontWeight: "700",
-                    cursor: "pointer",
-                    boxShadow: "0 10px 20px rgba(244,205,25,0.25)",
-                  }}
-                >
+                <button style={{ background: "#f4cd19", color: "#111", padding: "14px 28px", borderRadius: "12px", border: "none", fontWeight: "700", cursor: "pointer", boxShadow: "0 10px 20px rgba(244,205,25,0.25)" }}>
                   Browse Menu
                 </button>
               </Link>
             </div>
           ) : (
-            <div
-              style={{
-                background: "#ffffff",
-                borderRadius: "24px",
-                border: "1px solid #eee6dc",
-                padding: "24px",
-                boxShadow: "0 12px 30px rgba(0,0,0,0.05)",
-              }}
-            >
-              <h2
-                style={{
-                  margin: "0 0 20px",
-                  fontSize: "28px",
-                  fontWeight: "800",
-                  color: "#1f2937",
-                }}
-              >
+            <div style={{ background: "#ffffff", borderRadius: "24px", border: "1px solid #eee6dc", padding: "24px", boxShadow: "0 12px 30px rgba(0,0,0,0.05)" }}>
+              <h2 style={{ margin: "0 0 20px", fontSize: "28px", fontWeight: "800", color: "#1f2937" }}>
                 Delivery Details
               </h2>
 
               {!isOpen && (
-                <div
-                  style={{
-                    marginBottom: "18px",
-                    padding: "14px 16px",
-                    borderRadius: "14px",
-                    background: "#fff1f2",
-                    border: "1px solid #fecdd3",
-                    color: "#dc2626",
-                    fontWeight: "700",
-                    lineHeight: 1.6,
-                  }}
-                >
+                <div style={{ marginBottom: "18px", padding: "14px 16px", borderRadius: "14px", background: "#fff1f2", border: "1px solid #fecdd3", color: "#dc2626", fontWeight: "700", lineHeight: 1.6 }}>
                   Ordering is closed now. We accept orders from{" "}
-                  {openingHours.openingTime} to {openingHours.closingTime} UK time.
+                  {openingHours.openingTime} to {openingHours.closingTime}.
                 </div>
               )}
 
               <div style={{ marginBottom: "18px" }}>
-                <label
-                  style={{
-                    display: "block",
-                    marginBottom: "8px",
-                    fontWeight: "700",
-                    color: "#374151",
-                    fontSize: "14px",
-                  }}
-                >
-                  Order Type
-                </label>
-
-                <select
-                  name="orderType"
-                  value={formData.orderType}
-                  onChange={handleChange}
-                  style={{
-                    width: "100%",
-                    padding: "14px 14px",
-                    borderRadius: "14px",
-                    border: "1px solid #ddd6ca",
-                    outline: "none",
-                    background: "#fcfbf8",
-                    fontSize: "15px",
-                    color: "#1f2937",
-                  }}
-                >
+                <label style={labelStyle}>Order Type</label>
+                <select name="orderType" value={formData.orderType} onChange={handleChange} style={inputStyle}>
                   <option value="delivery">Delivery</option>
                   <option value="pickup">Pickup</option>
                 </select>
               </div>
 
               <div style={{ marginBottom: "18px" }}>
-                <label
-                  style={{
-                    display: "block",
-                    marginBottom: "8px",
-                    fontWeight: "700",
-                    color: "#374151",
-                    fontSize: "14px",
-                  }}
-                >
-                  Phone Number
-                </label>
-
-                <input
-                  type="text"
-                  name="phone"
-                  placeholder="Enter your phone number"
-                  value={formData.phone}
-                  onChange={handleChange}
-                  style={{
-                    width: "100%",
-                    padding: "14px 14px",
-                    borderRadius: "14px",
-                    border: "1px solid #ddd6ca",
-                    outline: "none",
-                    background: "#fcfbf8",
-                    fontSize: "15px",
-                    color: "#1f2937",
-                    boxSizing: "border-box",
-                  }}
-                />
+                <label style={labelStyle}>Phone Number *</label>
+                <input type="text" name="phone" placeholder="Enter your phone number" value={formData.phone} onChange={handleChange} style={inputStyle} />
               </div>
 
               {formData.orderType === "delivery" && (
-                <div style={{ marginBottom: "18px" }}>
-                  <label
-                    style={{
-                      display: "block",
-                      marginBottom: "8px",
-                      fontWeight: "700",
-                      color: "#374151",
-                      fontSize: "14px",
-                    }}
-                  >
-                    Delivery Address
-                  </label>
+                <>
+                  <div style={{ marginBottom: "18px" }}>
+                    <label style={labelStyle}>House No / Flat No *</label>
+                    <input type="text" name="houseNo" placeholder="e.g. Flat 2, 14A" value={formData.houseNo} onChange={handleChange} style={inputStyle} />
+                  </div>
 
-                  <textarea
-                    name="address"
-                    placeholder="Enter your full delivery address"
-                    value={formData.address}
-                    onChange={handleChange}
-                    rows="4"
-                    style={{
-                      width: "100%",
-                      padding: "14px 14px",
-                      borderRadius: "14px",
-                      border: "1px solid #ddd6ca",
-                      outline: "none",
-                      background: "#fcfbf8",
-                      fontSize: "15px",
-                      color: "#1f2937",
-                      boxSizing: "border-box",
-                      resize: "vertical",
-                    }}
-                  />
-                </div>
+                  <div style={{ marginBottom: "18px" }}>
+                    <label style={labelStyle}>Post Code *</label>
+                    <input type="text" name="postCode" placeholder="e.g. N1 9AG" value={formData.postCode} onChange={handleChange} style={inputStyle} />
+                  </div>
+
+                  <div style={{ marginBottom: "18px" }}>
+                    <label style={labelStyle}>Delivery Address *</label>
+                    <textarea name="address" placeholder="Enter your full delivery address" value={formData.address} onChange={handleChange} rows="4" style={{ ...inputStyle, resize: "vertical" }} />
+                  </div>
+                </>
               )}
 
-              <div style={{ marginBottom: "10px" }}>
-                <label
-                  style={{
-                    display: "block",
-                    marginBottom: "8px",
-                    fontWeight: "700",
-                    color: "#374151",
-                    fontSize: "14px",
-                  }}
-                >
-                  Special Note
+              <div style={{ marginBottom: "18px", padding: "14px 16px", borderRadius: "14px", background: "#fcfbf8", border: "1px solid #eee6dc" }}>
+                <label style={{ display: "flex", alignItems: "flex-start", gap: "10px", cursor: "pointer", color: "#374151", fontSize: "14px", lineHeight: 1.6, fontWeight: "600" }}>
+                  <input
+                    type="checkbox"
+                    name="emailConsent"
+                    checked={formData.emailConsent}
+                    onChange={handleChange}
+                    style={{ marginTop: "4px", width: "16px", height: "16px", cursor: "pointer" }}
+                  />
+                  <span>
+                    I agree to receive promotional emails, SMS updates, discounts, and marketing communications from Islington Indian Restaurant.
+                  </span>
                 </label>
+              </div>
 
-                <textarea
-                  name="note"
-                  placeholder="e.g. no onion, extra sauce"
-                  value={formData.note}
-                  onChange={handleChange}
-                  rows="4"
-                  style={{
-                    width: "100%",
-                    padding: "14px 14px",
-                    borderRadius: "14px",
-                    border: "1px solid #ddd6ca",
-                    outline: "none",
-                    background: "#fcfbf8",
-                    fontSize: "15px",
-                    color: "#1f2937",
-                    boxSizing: "border-box",
-                    resize: "vertical",
-                  }}
-                />
+              <div style={{ marginBottom: "10px" }}>
+                <label style={labelStyle}>Special Note</label>
+                <textarea name="note" placeholder="e.g. no onion, extra sauce" value={formData.note} onChange={handleChange} rows="4" style={{ ...inputStyle, resize: "vertical" }} />
               </div>
             </div>
           )}
@@ -429,155 +319,52 @@ export default function Checkout() {
 
         {cartItems.length > 0 && (
           <div>
-            <div
-              style={{
-                background: "#ffffff",
-                borderRadius: "24px",
-                border: "1px solid #eee6dc",
-                padding: "24px",
-                boxShadow: "0 12px 30px rgba(0,0,0,0.05)",
-                position: "sticky",
-                top: "20px",
-              }}
-            >
-              <h2
-                style={{
-                  margin: "0 0 20px",
-                  fontSize: "28px",
-                  fontWeight: "800",
-                  color: "#1f2937",
-                }}
-              >
+            <div style={{ background: "#ffffff", borderRadius: "24px", border: "1px solid #eee6dc", padding: "24px", boxShadow: "0 12px 30px rgba(0,0,0,0.05)", position: "sticky", top: "20px" }}>
+              <h2 style={{ margin: "0 0 20px", fontSize: "28px", fontWeight: "800", color: "#1f2937" }}>
                 Order Summary
               </h2>
 
-              <div
-                style={{
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: "14px",
-                  marginBottom: "18px",
-                }}
-              >
+              <div style={{ display: "flex", flexDirection: "column", gap: "14px", marginBottom: "18px" }}>
                 {cartItems.map((item) => (
-                  <div
-                    key={`${item.id}-${item.spicyLevel}`}
-                    style={{
-                      display: "flex",
-                      justifyContent: "space-between",
-                      gap: "14px",
-                      paddingBottom: "14px",
-                      borderBottom: "1px solid #f0ebe5",
-                    }}
-                  >
+                  <div key={`${item.id}-${item.spicyLevel}`} style={{ display: "flex", justifyContent: "space-between", gap: "14px", paddingBottom: "14px", borderBottom: "1px solid #f0ebe5" }}>
                     <div style={{ flex: 1 }}>
-                      <div
-                        style={{
-                          fontWeight: "700",
-                          color: "#1f2937",
-                          marginBottom: "4px",
-                          lineHeight: 1.4,
-                        }}
-                      >
+                      <div style={{ fontWeight: "700", color: "#1f2937", marginBottom: "4px", lineHeight: 1.4 }}>
                         {item.name}
                       </div>
-
                       <div style={{ fontSize: "14px", color: "#6b7280" }}>
                         {item.spicyLevel} × {item.quantity}
                       </div>
                     </div>
 
-                    <div
-                      style={{
-                        fontWeight: "700",
-                        color: "#35b67a",
-                        whiteSpace: "nowrap",
-                      }}
-                    >
+                    <div style={{ fontWeight: "700", color: "#35b67a", whiteSpace: "nowrap" }}>
                       £ {item.price * item.quantity}
                     </div>
                   </div>
                 ))}
               </div>
 
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  marginBottom: "12px",
-                  color: "#6b7280",
-                  fontSize: "15px",
-                }}
-              >
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "12px", color: "#6b7280", fontSize: "15px" }}>
                 <span>Items</span>
                 <span>{cartItems.length}</span>
               </div>
 
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  marginBottom: "12px",
-                  color: "#6b7280",
-                  fontSize: "15px",
-                }}
-              >
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "12px", color: "#6b7280", fontSize: "15px" }}>
                 <span>Delivery</span>
-                <span>
-                  {formData.orderType === "pickup"
-                    ? "No Charge"
-                    : `£ ${DELIVERY_CHARGE}`}
-                </span>
+                <span>{formData.orderType === "pickup" ? "No Charge" : `£ ${DELIVERY_CHARGE}`}</span>
               </div>
 
-              <div
-                style={{
-                  height: "1px",
-                  background: "#ece7df",
-                  margin: "18px 0",
-                }}
-              />
+              <div style={{ height: "1px", background: "#ece7df", margin: "18px 0" }} />
 
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  marginBottom: "24px",
-                }}
-              >
-                <span
-                  style={{
-                    fontSize: "18px",
-                    fontWeight: "700",
-                    color: "#374151",
-                  }}
-                >
-                  Total
-                </span>
-
-                <span
-                  style={{
-                    fontSize: "32px",
-                    fontWeight: "800",
-                    color: "#35b67a",
-                  }}
-                >
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "24px" }}>
+                <span style={{ fontSize: "18px", fontWeight: "700", color: "#374151" }}>Total</span>
+                <span style={{ fontSize: "32px", fontWeight: "800", color: "#35b67a" }}>
                   £ {finalTotal}
                 </span>
               </div>
 
               {!isOpen && (
-                <p
-                  style={{
-                    color: "#dc2626",
-                    fontWeight: "700",
-                    marginBottom: "12px",
-                    lineHeight: 1.5,
-                  }}
-                >
-                  Ordering closed. Open: {openingHours.openingTime} –{" "}
-                  {openingHours.closingTime} UK time.
+                <p style={{ color: "#dc2626", fontWeight: "700", marginBottom: "12px", lineHeight: 1.5 }}>
+                  Ordering closed. Open: {openingHours.openingTime} – {openingHours.closingTime}.
                 </p>
               )}
 
@@ -594,36 +381,15 @@ export default function Checkout() {
                   fontWeight: "800",
                   fontSize: "16px",
                   cursor: loading || !isOpen ? "not-allowed" : "pointer",
-                  boxShadow:
-                    loading || !isOpen
-                      ? "none"
-                      : "0 12px 24px rgba(244,205,25,0.25)",
+                  boxShadow: loading || !isOpen ? "none" : "0 12px 24px rgba(244,205,25,0.25)",
                   marginBottom: "14px",
                 }}
               >
                 {!isOpen ? "Ordering Closed" : loading ? "Processing..." : "Pay Now"}
               </button>
 
-              <Link
-                to="/cart"
-                style={{
-                  textDecoration: "none",
-                  display: "block",
-                }}
-              >
-                <button
-                  style={{
-                    width: "100%",
-                    background: "#ffffff",
-                    color: "#1f2937",
-                    padding: "14px 20px",
-                    borderRadius: "14px",
-                    border: "1px solid #e7ddd2",
-                    fontWeight: "700",
-                    fontSize: "16px",
-                    cursor: "pointer",
-                  }}
-                >
+              <Link to="/cart" style={{ textDecoration: "none", display: "block" }}>
+                <button style={{ width: "100%", background: "#ffffff", color: "#1f2937", padding: "14px 20px", borderRadius: "14px", border: "1px solid #e7ddd2", fontWeight: "700", fontSize: "16px", cursor: "pointer" }}>
                   Back to Cart
                 </button>
               </Link>

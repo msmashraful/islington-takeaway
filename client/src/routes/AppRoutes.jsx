@@ -19,6 +19,8 @@ import AdminMenuItems from "../pages/AdminMenuItems";
 import AdminEditProduct from "../pages/AdminEditProduct";
 import AdminCategories from "../pages/AdminCategories";
 import Contact from "../pages/Contact";
+import AdminUsers from "../pages/AdminUsers";
+
 export default function AppRoutes() {
   return (
     <Routes>
@@ -55,6 +57,7 @@ export default function AppRoutes() {
       <Route path="/success" element={<Success />} />
       <Route path="/cancel" element={<Cancel />} />
       <Route path="/contact" element={<Contact />} />
+      <Route path="/admin/users" element={<AdminUsers />} />
 
       <Route
         path="/admin"

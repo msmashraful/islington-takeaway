@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import axios from "axios";
 import {
   fetchAdminAnalytics,
   deleteOrdersByDateRange,
 } from "../api/adminAnalyticsApi";
+import { fetchAllOrders } from "../api/adminOrderApi";
 import { useAuth } from "../context/AuthContext";
 
 const API_URL = import.meta.env.VITE_API_BASE_URL;
@@ -31,7 +32,54 @@ export default function AdminDashboard() {
   const [loading, setLoading] = useState(true);
   const [deleting, setDeleting] = useState(false);
   const [savingHours, setSavingHours] = useState(false);
+  const [soundEnabled, setSoundEnabled] = useState(false);
+  const [notificationEnabled, setNotificationEnabled] = useState(false);
+  const unreadCountRef = useRef(0);
+  const soundIntervalRef = useRef(null);
 
+  const playNewOrderSound = () => {
+    const audio = new Audio("/sounds/new-order.mp3");
+    audio.volume = 1;
+    audio.play().catch((err) => {
+      console.log("Audio blocked:", err);
+    });
+  };
+const requestNotificationPermission = async () => {
+  if (!("Notification" in window)) {
+    alert("This browser does not support browser notifications");
+    return;
+  }
+
+  const permission = await Notification.requestPermission();
+
+  if (permission === "granted") {
+    setNotificationEnabled(true);
+    alert("Browser notification enabled");
+  } else {
+    alert("Notification permission denied");
+  }
+};
+
+const showOrderNotification = (unreadCount) => {
+  if (!("Notification" in window)) return;
+
+  if (Notification.permission !== "granted") {
+    console.log("Notification permission:", Notification.permission);
+    return;
+  }
+
+  const notification = new Notification("🍽️ New Order Received!", {
+    body: `You have ${unreadCount} unread order(s). Please check admin orders.`,
+    icon: "/favicon.ico",
+    tag: "new-order-alert",
+    requireInteraction: true,
+  });
+
+  notification.onclick = () => {
+    window.focus();
+    window.location.href = "/admin/orders";
+  };
+};
   const loadAnalytics = async () => {
     try {
       const data = await fetchAdminAnalytics(token);
@@ -62,6 +110,52 @@ export default function AdminDashboard() {
       loadOpeningHours();
     }
   }, [token]);
+
+  useEffect(() => {
+    if (!token || !soundEnabled) return;
+
+    const checkUnreadOrders = async () => {
+      try {
+        const data = await fetchAllOrders(token);
+
+        const unreadCount = data.filter((order) => order.is_read === 0).length;
+
+        if (unreadCount > 0 && unreadCount !== unreadCountRef.current) {
+           console.log("Notification Triggered");
+          playNewOrderSound();
+          showOrderNotification(unreadCount);
+        }
+
+        unreadCountRef.current = unreadCount;
+
+        if (unreadCount > 0 && !soundIntervalRef.current) {
+          soundIntervalRef.current = setInterval(() => {
+            playNewOrderSound();
+          }, 5000);
+        }
+
+        if (unreadCount === 0 && soundIntervalRef.current) {
+          clearInterval(soundIntervalRef.current);
+          soundIntervalRef.current = null;
+        }
+      } catch (error) {
+        console.error("Unread order check failed:", error);
+      }
+    };
+
+    checkUnreadOrders();
+
+    const interval = setInterval(checkUnreadOrders, 10000);
+
+    return () => {
+      clearInterval(interval);
+
+      if (soundIntervalRef.current) {
+        clearInterval(soundIntervalRef.current);
+        soundIntervalRef.current = null;
+      }
+    };
+  }, [token, soundEnabled]);
 
   const handleOpeningHoursChange = (e) => {
     setOpeningHours((prev) => ({
@@ -226,6 +320,13 @@ export default function AdminDashboard() {
       icon: "🏷️",
       bg: "#eff6ff",
     },
+    {
+      to: "/admin/users",
+      title: "All Customers",
+      desc: "View customer profiles and contact details.",
+      icon: "👥",
+      bg: "#f3e8ff",
+    },
   ];
 
   if (loading) {
@@ -290,6 +391,48 @@ export default function AdminDashboard() {
           >
             Monitor business performance, manage menu items, categories, and orders from one place.
           </p>
+
+          <div style={{ marginTop: "20px" }}>
+            <button
+              onClick={() => {
+                setSoundEnabled(true);
+                playNewOrderSound();
+              }}
+              style={{
+                background: soundEnabled ? "#22c55e" : "#f4cd19",
+                color: soundEnabled ? "#fff" : "#111",
+                border: "none",
+                padding: "12px 20px",
+                borderRadius: "12px",
+                fontWeight: "800",
+                cursor: "pointer",
+                boxShadow: "0 10px 20px rgba(0,0,0,0.08)",
+              }}
+            >
+              {soundEnabled
+                ? "🔔 Order Sound Enabled"
+                : "🔊 Enable Order Notification Sound"}
+            </button>
+            <button
+                onClick={requestNotificationPermission}
+                style={{
+                  marginLeft: "10px",
+                  marginTop: "10px",
+                  background: notificationEnabled ? "#22c55e" : "#111827",
+                  color: "#fff",
+                  border: "none",
+                  padding: "12px 20px",
+                  borderRadius: "12px",
+                  fontWeight: "800",
+                  cursor: "pointer",
+                  boxShadow: "0 10px 20px rgba(0,0,0,0.08)",
+                }}
+              >
+                {notificationEnabled
+                  ? "✅ Browser Notification Enabled"
+                  : "🔔 Enable Browser Notification"}
+              </button>
+          </div>
         </div>
 
         <div
@@ -347,7 +490,6 @@ export default function AdminDashboard() {
           ))}
         </div>
 
-        {/* Opening Hours Control */}
         <div style={{ ...cardStyle, marginBottom: "28px" }}>
           <div
             className="opening-hours-top"
@@ -494,7 +636,6 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        {/* Delete Orders Box */}
         <div style={{ ...cardStyle, marginBottom: "28px" }}>
           <div
             className="admin-delete-top"
@@ -621,7 +762,6 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        {/* Quick actions */}
         <div>
           <div style={{ marginBottom: "18px" }}>
             <h2

@@ -38,4 +38,5 @@ app.use("/api/admin/orders", adminOrderRoutes);
 app.use("/api/categories", categoryRoutes);
 app.use("/api/admin/analytics", adminAnalyticsRoutes);
 app.use("/api/settings", settingsRoutes);
+app.use("/api/admin/users", require("./routes/adminUserRoutes"));
 module.exports = app;

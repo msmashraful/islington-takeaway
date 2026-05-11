@@ -2,8 +2,9 @@ const {
   getAllOrdersFromDB,
   getOrderItemsByOrderIdFromDB,
   updateOrderStatusInDB,
+  deleteOrderByIdInDB,
 } = require("../models/orderModel");
-
+const { markOrderAsReadInDB } = require("../models/orderModel");
 const getAllOrders = async (req, res) => {
   try {
     const orders = await getAllOrdersFromDB();
@@ -62,7 +63,44 @@ const updateOrderStatus = async (req, res) => {
   }
 };
 
+const markOrderAsRead = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const result = await markOrderAsReadInDB(id);
+
+    res.json({
+      message: "Order marked as read",
+      updated: result.updated,
+    });
+  } catch (error) {
+    console.error("Mark order read error:", error);
+    res.status(500).json({ message: error.message });
+  }
+};
+
+const deleteOrder = async (req, res) => {
+  try {
+    const { id } = req.params;
+
+    const result = await deleteOrderByIdInDB(id);
+
+    if (!result.deleted) {
+      return res.status(404).json({ message: "Order not found" });
+    }
+
+    res.json({
+      message: "Order deleted successfully",
+      orderId: id,
+    });
+  } catch (error) {
+    console.error("Delete order error:", error);
+    res.status(500).json({ message: error.message });
+  }
+};
 module.exports = {
   getAllOrders,
   updateOrderStatus,
+  markOrderAsRead,
+  deleteOrder,
 };

@@ -27,3 +27,30 @@ export const updateOrderStatus = async (orderId, status, token) => {
 
   return response.data;
 };
+
+export const markOrderAsRead = async (orderId, token) => {
+  const res = await API.patch(
+    `/api/admin/orders/${orderId}/read`,
+    {},
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+      },
+    }
+  );
+
+  return res.data;
+};
+
+export const deleteOrder = async (orderId, token) => {
+  const response = await API.delete(
+    `/api/admin/orders/${orderId}`,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`
+      }
+    }
+  );
+
+  return response.data;
+};
